@@ -35,15 +35,33 @@ jobs:
       - name: Install Android build components
         run: |
           yes | sdkmanager --licenses
-          sdkmanager --channel=3 \
+          sdkmanager \
             "platform-tools" \
-            "platforms;android-37" \
-            "build-tools;37.0.0" \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
             "cmake;3.22.1" \
             "ndk;27.2.12479018"
 
       - name: Fetch upstream LastWave source
         run: git clone --depth 1 https://github.com/Clash-Projects/LastWave-Native.git upstream
+
+      - name: Use available Android compile SDK
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          changed = 0
+          for path in Path("upstream").rglob("*.gradle.kts"):
+              source = path.read_text(encoding="utf-8")
+              updated, count = re.subn(r"compileSdk\s*=\s*37\b", "compileSdk = 36", source)
+              if count:
+                  path.write_text(updated, encoding="utf-8")
+                  changed += count
+          if not changed:
+              raise SystemExit("No Android 37 compileSdk declarations found to adapt")
+          print(f"Adjusted {changed} compileSdk declaration(s) to API 36.")
+          PY
 
       - name: Apply Complex app label
         run: python3 scripts/rename_app.py upstream
