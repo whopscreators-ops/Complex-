@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""Patch only the user-visible app/widget names; do not alter package IDs."""
+from pathlib import Path
+import re
+import sys
+
+if len(sys.argv) != 2:
+    raise SystemExit("Usage: rename_app.py <upstream-repository-directory>")
+
+base = Path(sys.argv[1])
+strings = base / "app/src/main/res/values/strings.xml"
+if not strings.is_file():
+    raise SystemExit(f"Cannot find expected Android strings file: {strings}")
+
+content = strings.read_text(encoding="utf-8")
+
+
+def replace_string(name: str, value: str, source: str) -> str:
+    pattern = rf'(<string\s+name="{re.escape(name)}"[^>]*>)(.*?)(</string>)'
+    updated, count = re.subn(
+        pattern,
+        lambda match: match.group(1) + value + match.group(3),
+        source,
+        count=1,
+        flags=re.DOTALL,
+    )
+    if count != 1:
+        raise SystemExit(f"Could not safely locate exactly one string resource: {name}")
+    return updated
+
+
+content = replace_string("app_name", "Complex", content)
+content = replace_string("widget_name", "Complex Player", content)
+strings.write_text(content, encoding="utf-8")
+print("Updated launcher and widget names to Complex.")
